@@ -1,27 +1,27 @@
 // طبقة البيانات: وضع التجربة (localStorage). ربط Supabase بيتضاف في المرحلة الجاية بنفس الدوال.
 (function(){
-const KEY="felefal_demo_v1";
+const CF=window.CONFIG;const KEY=CF.STORAGE_KEY||"academy_demo_v2";
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 function seed(){
   const c1=uid();
   const l=[
-   ["مقدمة: إزاي تذاكر إنجليزي تالتة ثانوي",""],
+   ["مقدمة: إزاي تذاكر المادة دي",""],
    ["Unit 1: Vocabulary الجزء الأول",""],
    ["Unit 1: Grammar - Tenses",""],
    ["Unit 1: Reading skills",""]
   ].map((x,i)=>({id:uid(),course_id:c1,title:x[0],video:x[1],pdf_url:"",notes:"",ord:i+1,free:i===0}));
-  const q={id:uid(),course_id:c1,lesson_id:l[2].id,title:"كويز Tenses",questions:[
+  const q={id:uid(),course_id:c1,lesson_id:l[2].id,title:"كويز Tenses",minutes:0,questions:[
     {q:"She ____ to school every day.",options:["go","goes","going","gone"],answer:1},
     {q:"They ____ football when it started to rain.",options:["play","played","were playing","have played"],answer:2},
     {q:"I have lived here ____ 2015.",options:["for","since","during","from"],answer:1}]};
   return {
-    courses:[{id:c1,title:"الإنجليزي - تالتة ثانوي - الترم الأول",desc:"شرح مبسط لكل وحدات المنهج مع تدريبات وكويزات بعد كل درس.",grade:"الصف الثالث الثانوي"}],
+    courses:[{id:c1,title:"كورس تجريبي: "+(CF.SUBJECTS[0]||"المادة"),desc:"شرح مبسط لكل وحدات المنهج مع تدريبات وكويزات بعد كل درس. (ده كورس تجريبي، عدله أو احذفه من لوحة المدرس)",grade:CF.GRADE,subject:CF.SUBJECTS[0]||""}],
     lessons:l,quizzes:[q],codes:[],students:[],enrollments:[],progress:[],attempts:[],questions:[],
-    session:null,teacher:false,demo:true
+    session:null,teacher:false,demo:true,settings:{},announcements:[],homework:[],submissions:[],activity:[]
   };
 }
 let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!S.courses) S=seed();
+if(!S||!S.courses) S=seed();["announcements","homework","submissions","activity"].forEach(k=>S[k]=S[k]||[]);S.settings=S.settings||{};
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 const norm=p=>(p||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g,"");
 function code(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<8;i++)s+=a[Math.floor(Math.random()*a.length)];return s.slice(0,4)+"-"+s.slice(4)}
@@ -39,7 +39,7 @@ const D={
   async login({phone,password}){
     phone=norm(phone);const st=S.students.find(s=>s.phone===phone&&s.password===password);
     if(!st) throw "الرقم أو الباسورد غلط"; S.session=st.id;S.teacher=false;save();return st},
-  async teacherLogin(pw){ if(pw!=="teacher123") throw "الباسورد غلط (في وضع التجربة: teacher123)"; S.teacher=true;S.session=null;save()},
+  async teacherLogin(pw){ if(pw!==(CF.DEMO_TEACHER_PASSWORD||"teacher123")) throw "الباسورد غلط"; S.teacher=true;S.session=null;save()},
   async logout(){S.session=null;S.teacher=false;save()},
   async courses(){return S.courses},
   async course(id){return S.courses.find(c=>c.id===id)},
@@ -66,6 +66,8 @@ const D={
       enrollments:S.enrollments.filter(e=>e.student_id===st.id),
       progress:S.progress.filter(p=>p.student_id===st.id),
       attempts:S.attempts.filter(a=>a.student_id===st.id),
+      activity:S.activity.filter(a=>a.student_id===st.id),
+      submissions:S.submissions.filter(a=>a.student_id===st.id).map(x=>({...x,hw:(S.homework.find(h=>h.id===x.homework_id)||{}).title})),
       lessons:S.lessons,quizzes:S.quizzes,courses:S.courses}},
   // المدرس
   async t_saveCourse(c){ if(c.id){Object.assign(S.courses.find(x=>x.id===c.id),c)}else{c.id=uid();S.courses.push(c)} save();return c},
@@ -79,6 +81,27 @@ const D={
   async t_students(){return S.students.map(s=>({...s,enrollments:S.enrollments.filter(e=>e.student_id===s.id),done:S.progress.filter(p=>p.student_id===s.id).length,attempts:S.attempts.filter(a=>a.student_id===s.id)}))},
   async t_questions(){return S.questions.map(q=>({...q,student:(S.students.find(s=>s.id===q.student_id)||{}).name,lesson:(S.lessons.find(l=>l.id===q.lesson_id)||{}).title}))},
   async t_answer(id,text){S.questions.find(q=>q.id===id).answer=text;save()},
+
+  // ----- مميزات إضافية -----
+  async settings(){return S.settings},
+  async t_saveSettings(o){S.settings=o;save()},
+  async announcements(){return S.announcements.slice().sort((a,b)=>b.at-a.at)},
+  async t_addAnnouncement(text,link){S.announcements.push({id:uid(),text,link:link||"",at:Date.now()});save()},
+  async t_delAnnouncement(id){S.announcements=S.announcements.filter(a=>a.id!==id);save()},
+  async leaderboard(cid){
+    const best={};S.attempts.forEach(a=>{const q=S.quizzes.find(x=>x.id===a.quiz_id);if(!q||(cid&&q.course_id!==cid))return;const k=a.student_id+"|"+a.quiz_id;const pct=a.score/a.total;if(!(best[k]>=pct))best[k]=pct});
+    const pts={};Object.keys(best).forEach(k=>{const sid=k.split("|")[0];pts[sid]=(pts[sid]||0)+Math.round(best[k]*100)});
+    S.progress.forEach(p=>{pts[p.student_id]=(pts[p.student_id]||0)+10});
+    return Object.keys(pts).map(sid=>{const st=S.students.find(s=>s.id===sid);return st?{id:sid,name:st.name.split(" ").slice(0,2).join(" "),points:pts[sid]}:null}).filter(Boolean).sort((a,b)=>b.points-a.points).slice(0,10)},
+  async logActivity(sid,lid){S.activity.push({student_id:sid,lesson_id:lid,at:Date.now()});if(S.activity.length>3000)S.activity=S.activity.slice(-2000);save()},
+  async activity(sid){return S.activity.filter(a=>a.student_id===sid)},
+  async homeworkFor(cid){return S.homework.filter(h=>h.course_id===cid)},
+  async t_saveHomework(h){if(h.id){Object.assign(S.homework.find(x=>x.id===h.id),h)}else{h.id=uid();h.at=Date.now();S.homework.push(h)}save();return h},
+  async t_delHomework(id){S.homework=S.homework.filter(h=>h.id!==id);S.submissions=S.submissions.filter(x=>x.homework_id!==id);save()},
+  async submitHomework(sid,hid,text){S.submissions=S.submissions.filter(x=>!(x.student_id===sid&&x.homework_id===hid));S.submissions.push({id:uid(),student_id:sid,homework_id:hid,text,at:Date.now(),grade:"",comment:""});save()},
+  async mySubmission(sid,hid){return S.submissions.find(x=>x.student_id===sid&&x.homework_id===hid)},
+  async t_submissions(){return S.submissions.map(x=>({...x,student:(S.students.find(s=>s.id===x.student_id)||{}).name,phone:(S.students.find(s=>s.id===x.student_id)||{}).phone,hw:(S.homework.find(h=>h.id===x.homework_id)||{}).title}))},
+  async t_grade(id,grade,comment){const x=S.submissions.find(y=>y.id===id);x.grade=grade;x.comment=comment;save()},
   async t_resetDemo(){S=seed();save()}
 };
 window.DB=D;
