@@ -39,7 +39,7 @@ window.XT={
     const a=await DB.announcements();
     return `<div class="card" style="margin-bottom:16px"><h3>إعلان جديد</h3><form id="af2"><textarea class="inp" id="at" placeholder="مثال: حصة مراجعة لايف الخميس 8 مساءً" required></textarea>${fld("al","لينك (اختياري) مثل لينك بث يوتيوب لايف أو Google Meet","","https://")}<button class="btn" style="margin-top:10px">نشر</button></form>
     <p class="mini" style="margin-top:8px">الحصص اللايف: استخدم YouTube Live أو Google Meet (مجانيين) وانشر اللينك هنا.</p></div>
-    ${a.map(x=>`<div class="q-item"><div class="mini">${fdate(x.at)}</div><p>${esc(x.text)}</p>${x.link?`<a class="mini" dir="ltr" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.link)}</a>`:""}<div><button class="btn sm red" data-da="${x.id}" style="margin-top:6px">حذف</button></div></div>`).join("")||`<div class="empty-state">مفيش إعلانات.</div>`}`;
+    ${a.map(x=>`<div class="q-item"><div class="mini">${fdate(x.at)}</div><p>${esc(x.text)}</p>${window.APP.safeUrl(x.link)?`<a class="mini" dir="ltr" href="${esc(window.APP.safeUrl(x.link))}" target="_blank" rel="noopener">${esc(x.link)}</a>`:""}<div><button class="btn sm red" data-da="${x.id}" style="margin-top:6px">حذف</button></div></div>`).join("")||`<div class="empty-state">مفيش إعلانات.</div>`}`;
   },
   async homework(arg,cs){
     const subs=await DB.t_submissions();const hws=[];for(const c of cs) hws.push(...await DB.homeworkFor(c.id));

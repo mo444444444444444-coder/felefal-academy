@@ -1,6 +1,7 @@
 (function(){
 const C=window.CONFIG,BASE=Object.assign({},window.CONFIG),DB=window.DB,$app=document.getElementById("app");
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl=u=>{u=String(u||"").trim();return /^(https?:\/\/|icons\/|\.\/)/i.test(u)?u:""};
 const toast=m=>{const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),2400)};
 const driveId=v=>{const m=(v||"").match(/drive\.google\.com\/file\/d\/([\w-]+)/);return m?m[1]:""};
 const ytId=v=>{v=(v||"").trim();if(!v)return"";const m=v.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);return m?m[1]:(/^[\w-]{11}$/.test(v)?v:"")};
@@ -13,10 +14,10 @@ function applyTheme(){const r=document.documentElement.style;const p=C.COLOR_PRI
  r.setProperty("--navy",p);r.setProperty("--navy2",shade(p,22));r.setProperty("--gold",a);r.setProperty("--gold2",shade(a,-22));
  document.documentElement.dataset.theme=localStorage.getItem("acad_theme")||"light";
  document.title=C.BRAND+" | "+(C.GRADE||"");const m=document.querySelector('meta[name=theme-color]');if(m)m.content=p}
-window.APP={esc,toast,ytId,fdate,wa,intl,C,DB,shell:null,getMe:()=>me,route:()=>route(),start:()=>route()};
+window.APP={safeUrl,esc,toast,ytId,fdate,wa,intl,C,DB,shell:null,getMe:()=>me,route:()=>route(),start:()=>route()};
 
 async function refreshMe(){me=await DB.me()}
-const logoHtml=()=>C.LOGO_URL?`<img src="${esc(C.LOGO_URL)}" alt="" style="width:36px;height:36px;border-radius:11px;object-fit:cover">`:`<i>${esc(C.LOGO_LETTER||(C.BRAND||"A")[0])}</i>`;
+const logoHtml=()=>C.LOGO_URL?`<img src="${esc(safeUrl(C.LOGO_URL))}" alt="" style="width:36px;height:36px;border-radius:11px;object-fit:cover">`:`<i>${esc(C.LOGO_LETTER||(C.BRAND||"A")[0])}</i>`;
 
 function shell(inner,active){
   const teacher=DB.isTeacher();
@@ -52,9 +53,9 @@ async function home(){
     <h1>${esc(C.TAGLINE)}</h1>
     <p>${esc(C.BIO||"")}</p>
     <div class="cta"><a class="btn" href="${me?"#/courses":"#/signup"}">${me?"روح للكورسات":"سجل دلوقتي مجانا"}</a><a class="btn light" href="#/courses">شوف الكورسات</a></div></div>
-    <div class="teacher-card">${C.PHOTO_URL?`<img class="avatar" src="${esc(C.PHOTO_URL)}" alt="" style="object-fit:cover">`:`<div class="avatar">${esc((C.TEACHER_NAME||"م").replace(/^(مستر|أستاذ|مس|دكتور|د\.)\s+/,"")[0])}</div>`}<h3>${esc(C.TEACHER_NAME)}</h3><p>${esc((C.SUBJECTS||[]).join(" - "))}${C.GRADE?" - "+esc(C.GRADE):""}</p></div>
+    <div class="teacher-card">${C.PHOTO_URL?`<img class="avatar" src="${esc(safeUrl(C.PHOTO_URL))}" alt="" style="object-fit:cover">`:`<div class="avatar">${esc((C.TEACHER_NAME||"م").replace(/^(مستر|أستاذ|مس|دكتور|د\.)\s+/,"")[0])}</div>`}<h3>${esc(C.TEACHER_NAME)}</h3><p>${esc((C.SUBJECTS||[]).join(" - "))}${C.GRADE?" - "+esc(C.GRADE):""}</p></div>
   </div></section>
-  ${ann.length?`<section class="block" style="padding-bottom:0"><div class="wrap"><div class="card" style="border-color:var(--gold)"><h3>📢 إعلانات</h3>${ann.slice(0,3).map(a=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">${esc(a.text)} <span class="mini">(${fdate(a.at)})</span>${a.link?` <a class="btn sm" href="${esc(a.link)}" target="_blank" rel="noopener">ادخل</a>`:""}</div>`).join("")}</div></div></section>`:""}
+  ${ann.length?`<section class="block" style="padding-bottom:0"><div class="wrap"><div class="card" style="border-color:var(--gold)"><h3>📢 إعلانات</h3>${ann.slice(0,3).map(a=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">${esc(a.text)} <span class="mini">(${fdate(a.at)})</span>${safeUrl(a.link)?` <a class="btn sm" href="${esc(safeUrl(a.link))}" target="_blank" rel="noopener">ادخل</a>`:""}</div>`).join("")}</div></div></section>`:""}
   <section class="block"><div class="wrap"><h2>إيه اللي هتلاقيه هنا؟</h2><p class="sub">كل اللي محتاجه للمذاكرة في مكان واحد</p>
    <div class="grid g3">
     ${[["🎬","دروس فيديو منظمة","كل درس بالترتيب وتقدر تعيده في أي وقت."],["📄","ملفات PDF","ملازم وملخصات تحملها وتذاكر منها."],["✅","كويزات بتتصحح فوراً","اعرف مستواك وغلطاتك بعد كل درس."],["❓","اسأل المدرس","اكتب سؤالك تحت الدرس وهتلاقي الرد."],["👨‍👩‍👦","تقرير ولي الأمر","لينك يتابع منه ولي الأمر تقدمك ودرجاتك."],["📱","على الموبايل","ضيفها على شاشة موبايلك وتشتغل زي التطبيق."]].map(f=>`<div class="card feat"><div class="ic">${f[0]}</div><h3>${f[1]}</h3><p>${f[2]}</p></div>`).join("")}
@@ -107,7 +108,7 @@ async function lesson(id){
    <div class="player ${v||dv?"":"empty"}">${dv?`<iframe src="https://drive.google.com/file/d/${dv}/preview" allow="autoplay;fullscreen" allowfullscreen loading="lazy" title="${esc(l.title)}"></iframe>`:v?`<iframe src="https://www.youtube-nocookie.com/embed/${v}?rel=0&modestbranding=1" allow="accelerometer;encrypted-media;picture-in-picture;fullscreen" allowfullscreen loading="lazy" title="${esc(l.title)}"></iframe>`:"الفيديو هيتضاف قريب 🎬"}${(v||dv)&&me?`<div class="wm">${esc(me.phone)}</div>`:""}</div>
    <div class="row" style="margin:16px 0">
      ${me?`<button class="btn ${done?"light":""}" id="dn">${done?"✓ خلصت الدرس (إلغاء)":"علّم إنك خلصت الدرس"}</button>`:`<a class="btn" href="#/login">سجل دخول لحفظ تقدمك</a>`}
-     ${l.pdf_url?`<a class="btn dark" href="${esc(l.pdf_url)}" target="_blank" rel="noopener">📄 حمّل الملف PDF</a>`:""}
+     ${safeUrl(l.pdf_url)?`<a class="btn dark" href="${esc(safeUrl(l.pdf_url))}" target="_blank" rel="noopener">📄 حمّل الملف PDF</a>`:""}
      ${qs.map(q=>`<a class="btn ghost" href="#/quiz/${q.id}">✅ ${esc(q.title)}</a>`).join("")}
    </div>
    ${l.notes?`<div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:6px">ملاحظات الدرس</h3><p style="white-space:pre-wrap">${esc(l.notes)}</p></div>`:""}

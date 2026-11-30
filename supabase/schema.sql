@@ -25,18 +25,6 @@ insert into settings(id) values(1) on conflict do nothing;
 create or replace function is_teacher() returns boolean language sql stable security definer set search_path=public as
 $$ select coalesce((select is_teacher from profiles where id=auth.uid()),false) $$;
 
--- تفعيل كود: بيتحقق ويربط الطالب بالكورس بشكل آمن
-create or replace function redeem_code(p_code text) returns uuid language plpgsql security definer set search_path=public as $$
-declare k codes;
-begin
-  select * into k from codes where code=upper(trim(p_code)) for update;
-  if not found then raise exception 'الكود غلط'; end if;
-  if k.used_by is not null then raise exception 'الكود اتستخدم قبل كده'; end if;
-  update codes set used_by=auth.uid(), used_at=now() where code=k.code;
-  insert into enrollments values(auth.uid(),k.course_id) on conflict do nothing;
-  return k.course_id;
-end $$;
-
 -- تقرير ولي الأمر بدون تسجيل دخول (بالتوكن فقط)
 create or replace function parent_report(p_token text) returns jsonb language sql security definer set search_path=public as $$
   select jsonb_build_object('name',p.name,
@@ -52,7 +40,7 @@ alter table announcements enable row level security; alter table homework enable
 alter table activity enable row level security; alter table settings enable row level security;
 
 create policy p_prof_self on profiles for select using (id=auth.uid() or is_teacher());
-create policy p_prof_ins on profiles for insert with check (id=auth.uid() and is_teacher=false);
+-- لا توجد سياسة insert/update على profiles: الإنشاء بالـ trigger فقط، فلا يقدر أي مستخدم يرقّي نفسه لمدرس.
 create policy p_courses_r on courses for select using (true);
 create policy p_courses_w on courses for all using (is_teacher()) with check (is_teacher());
 create policy p_lessons_r on lessons for select using (free or is_teacher() or exists(select 1 from enrollments e where e.student_id=auth.uid() and e.course_id=lessons.course_id));
@@ -81,3 +69,49 @@ create policy p_act_r on activity for select using (student_id=auth.uid() or is_
 create policy p_set_r on settings for select using (true);
 create policy p_set_w on settings for update using (is_teacher());
 -- بعد إنشاء حساب المدرس: update profiles set is_teacher=true where phone='01xxxxxxxxx';
+
+-- إنشاء الملف الشخصي بالـ trigger (is_teacher دايماً false، والتوكن بيتولد في السيرفر)
+create or replace function handle_new_user() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  insert into profiles(id,name,phone,is_teacher,parent_token)
+  values(new.id, left(coalesce(new.raw_user_meta_data->>'name','طالب'),80), left(regexp_replace(coalesce(new.raw_user_meta_data->>'phone',''),'\D','','g'),15), false, encode(gen_random_bytes(16),'hex'))
+  on conflict do nothing;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users for each row execute function handle_new_user();
+
+-- تغيير لينك ولي الأمر (لو اتسرّب)
+create or replace function rotate_parent_token() returns text language plpgsql security definer set search_path=public as $$
+declare t text := encode(gen_random_bytes(16),'hex');
+begin update profiles set parent_token=t where id=auth.uid(); return t; end $$;
+
+-- منع تخمين الأكواد: 10 محاولات غلط في الساعة لكل مستخدم
+create table if not exists code_attempts(user_id uuid, at timestamptz default now());
+alter table code_attempts enable row level security;
+create or replace function redeem_code(p_code text) returns uuid language plpgsql security definer set search_path=public as $$
+declare k codes; n int;
+begin
+  if auth.uid() is null then raise exception 'سجل دخول الأول'; end if;
+  select count(*) into n from code_attempts where user_id=auth.uid() and at>now()-interval '1 hour';
+  if n>=10 then raise exception 'محاولات كتير، جرب بعد ساعة'; end if;
+  select * into k from codes where code=upper(trim(p_code)) for update;
+  if not found or k.used_by is not null then
+    insert into code_attempts(user_id) values(auth.uid());
+    raise exception 'الكود غلط أو اتستخدم قبل كده';
+  end if;
+  update codes set used_by=auth.uid(), used_at=now() where code=k.code;
+  insert into enrollments values(auth.uid(),k.course_id) on conflict do nothing;
+  return k.course_id;
+end $$;
+
+-- لوحة الشرف: اسمين فقط ونقاط (الطالب مش بيقدر يقرأ نتايج غيره مباشرة)
+create or replace function leaderboard() returns table(name text, points bigint) language sql security definer set search_path=public as $$
+  select split_part(p.name,' ',1)||' '||split_part(p.name,' ',2), (coalesce(a.s,0)+coalesce(g.c,0)*10)::bigint
+  from profiles p
+  left join (select student_id,sum(best) s from (select student_id,quiz_id,max(round(100.0*score/nullif(total,0))) best from attempts group by 1,2) x group by 1) a on a.student_id=p.id
+  left join (select student_id,count(*) c from progress group by 1) g on g.student_id=p.id
+  where p.is_teacher=false and (coalesce(a.s,0)+coalesce(g.c,0))>0
+  order by 2 desc limit 10 $$;
+revoke all on function redeem_code(text), rotate_parent_token(), leaderboard() from public;
+grant execute on function redeem_code(text), rotate_parent_token(), leaderboard(), parent_report(text) to anon, authenticated;
