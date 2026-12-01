@@ -7,9 +7,9 @@ create table if not exists profiles(
   name text not null, phone text unique, is_teacher boolean not null default false,
   parent_token text not null default encode(gen_random_bytes(16),'hex'),
   created_at timestamptz default now());
-create table if not exists courses(id uuid primary key default gen_random_uuid(), title text not null, descr text default '', grade text, subject text, price text default '', ord int default 0);
+create table if not exists courses(id uuid primary key default gen_random_uuid(), title text not null, descr text default '', grade text, subject text, price text default '', old_price text default '', month text default '', starts date, is_free boolean default false, ord int default 0);
 create table if not exists lessons(id uuid primary key default gen_random_uuid(), course_id uuid references courses on delete cascade, title text not null, video text default '', pdf_url text default '', notes text default '', ord int default 0, free boolean default false);
-create table if not exists quizzes(id uuid primary key default gen_random_uuid(), course_id uuid references courses on delete cascade, lesson_id uuid references lessons on delete set null, title text not null, minutes int default 0, questions jsonb not null default '[]');
+create table if not exists quizzes(id uuid primary key default gen_random_uuid(), course_id uuid references courses on delete cascade, lesson_id uuid references lessons on delete set null, title text not null, minutes int default 0, opens_at text, closes_at text, questions jsonb not null default '[]');
 create table if not exists codes(code text primary key, course_id uuid references courses on delete cascade, used_by uuid references profiles, used_at timestamptz, created_at timestamptz default now());
 create table if not exists enrollments(student_id uuid references profiles on delete cascade, course_id uuid references courses on delete cascade, primary key(student_id,course_id));
 create table if not exists progress(student_id uuid references profiles on delete cascade, lesson_id uuid references lessons on delete cascade, at timestamptz default now(), primary key(student_id,lesson_id));
@@ -43,9 +43,9 @@ create policy p_prof_self on profiles for select using (id=auth.uid() or is_teac
 -- لا توجد سياسة insert/update على profiles: الإنشاء بالـ trigger فقط، فلا يقدر أي مستخدم يرقّي نفسه لمدرس.
 create policy p_courses_r on courses for select using (true);
 create policy p_courses_w on courses for all using (is_teacher()) with check (is_teacher());
-create policy p_lessons_r on lessons for select using (free or is_teacher() or exists(select 1 from enrollments e where e.student_id=auth.uid() and e.course_id=lessons.course_id));
+create policy p_lessons_r on lessons for select using (free or is_teacher() or exists(select 1 from enrollments e where e.student_id=auth.uid() and e.course_id=lessons.course_id) or exists(select 1 from courses c where c.id=lessons.course_id and c.is_free and auth.uid() is not null));
 create policy p_lessons_w on lessons for all using (is_teacher()) with check (is_teacher());
-create policy p_quiz_r on quizzes for select using (is_teacher() or exists(select 1 from enrollments e where e.student_id=auth.uid() and e.course_id=quizzes.course_id));
+create policy p_quiz_r on quizzes for select using (is_teacher() or exists(select 1 from enrollments e where e.student_id=auth.uid() and e.course_id=quizzes.course_id) or exists(select 1 from courses c where c.id=quizzes.course_id and c.is_free and auth.uid() is not null));
 create policy p_quiz_w on quizzes for all using (is_teacher()) with check (is_teacher());
 create policy p_codes_t on codes for all using (is_teacher()) with check (is_teacher());
 create policy p_enr_r on enrollments for select using (student_id=auth.uid() or is_teacher());

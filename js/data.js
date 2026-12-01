@@ -45,7 +45,7 @@ const D={
   async course(id){return S.courses.find(c=>c.id===id)},
   async lessons(cid){return S.lessons.filter(l=>l.course_id===cid).sort((a,b)=>a.ord-b.ord)},
   async lesson(id){return S.lessons.find(l=>l.id===id)},
-  async enrolled(sid,cid){return S.enrollments.some(e=>e.student_id===sid&&e.course_id===cid)},
+  async enrolled(sid,cid){const c=S.courses.find(x=>x.id===cid);return !!(sid&&c&&c.is_free)||S.enrollments.some(e=>e.student_id===sid&&e.course_id===cid)},
   async redeem(sid,c){
     c=(c||"").trim().toUpperCase();const k=S.codes.find(x=>x.code===c);
     if(!k) throw "الكود غلط، اتأكد منه"; if(k.used_by) throw "الكود ده اتستخدم قبل كده";
