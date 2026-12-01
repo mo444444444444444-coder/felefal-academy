@@ -7,7 +7,7 @@ create table if not exists profiles(
   name text not null, phone text unique, is_teacher boolean not null default false,
   parent_token text not null default encode(gen_random_bytes(16),'hex'),
   created_at timestamptz default now());
-create table if not exists courses(id uuid primary key default gen_random_uuid(), title text not null, descr text default '', grade text, subject text, ord int default 0);
+create table if not exists courses(id uuid primary key default gen_random_uuid(), title text not null, descr text default '', grade text, subject text, price text default '', ord int default 0);
 create table if not exists lessons(id uuid primary key default gen_random_uuid(), course_id uuid references courses on delete cascade, title text not null, video text default '', pdf_url text default '', notes text default '', ord int default 0, free boolean default false);
 create table if not exists quizzes(id uuid primary key default gen_random_uuid(), course_id uuid references courses on delete cascade, lesson_id uuid references lessons on delete set null, title text not null, minutes int default 0, questions jsonb not null default '[]');
 create table if not exists codes(code text primary key, course_id uuid references courses on delete cascade, used_by uuid references profiles, used_at timestamptz, created_at timestamptz default now());
