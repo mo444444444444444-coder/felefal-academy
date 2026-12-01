@@ -28,7 +28,7 @@
 بدّل الملفات `icons/icon-192.png` و`icons/icon-512.png` (مربعة) و`icons/icon.svg`، وعدّل الاسم في `manifest.webmanifest`.
 
 ## الخطوة 5: ربط قاعدة البيانات الحقيقية
-(في مرحلة الربط مع Supabase: خطوات إنشاء مشروع مجاني ولصق الـ URL والـ anon key في `config.js`. هتتضاف هنا.)
+راجع `SPINUP-CHECKLIST-AR.md` (قائمة التشغيل) و`SECURITY.md` (الأمان) و`CLIENT-HANDOVER-AR.md` (دليل تسليم العميل).
 
 ## تشغيل المنصة يومياً (للمدرس)
 - **الكورسات والدروس**: ضيف درس، الصق رابط فيديو يوتيوب (Unlisted) أو Google Drive، ورابط ملف PDF.
