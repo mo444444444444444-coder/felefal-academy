@@ -24,8 +24,8 @@ window.CONFIG = {
   PAYMENT_INFO: "بعد الاشتراك هتستلم كود التفعيل من المدرس على واتساب.", // طريقة الدفع (فودافون كاش/إنستاباي...)
 
   // --- الباك إند (Supabase) - يتملى في مرحلة الربط ---
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: "",
+  SUPABASE_URL: "https://vvhphlzexaglqxcgorti.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_LPuxqv8YXOg_rb2jyJYalA_uzfUkab9",
 
   // --- تقني ---
   STORAGE_KEY: "felefal_demo_v2",        // غيّره لكل عميل (حروف إنجليزي فقط)
